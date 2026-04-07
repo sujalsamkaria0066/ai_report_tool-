@@ -2,17 +2,25 @@ export type ChartType = "bar" | "line" | "pie";
 
 export type ChartSeries = {
   name: string;
-  values: Array<number>;
+  data?: number[];
+  values?: number[];
 };
 
 export type ChartSpec = {
   chart_type: ChartType;
   title: string;
-  x_axis: string[];
-  series: ChartSeries[];
+  x_axis?: string[];
   labels: string[];
-  values: Array<number>;
-  meta: Record<string, unknown>;
+  series?: ChartSeries[];
+  values?: number[];
+  meta?: Record<string, unknown>;
+};
+
+export type ReportSection = {
+  heading?: string;
+  title?: string;
+  content?: string;
+  body?: string;
 };
 
 export type ReportSpec = {
@@ -21,6 +29,7 @@ export type ReportSpec = {
   insights: string[];
   recommendations: string[];
   conclusion: string;
+  sections?: Array<ReportSection | string>;
 };
 
 export type TableSpec = {
@@ -37,13 +46,23 @@ export type QueryRequest = {
   document_id?: string;
 };
 
+export type ApiStatus = "success" | "partial" | "failed";
+
 export type ApiResponse = {
+  status: ApiStatus;
   content: string;
   report: ReportSpec | null;
   charts: ChartSpec[];
   tables: TableSpec[];
   sources: string[];
+  warnings: string[];
   document_id?: string | null;
+
+  download_ready?: boolean;
+  download_url?: string | null;
+  file_url?: string | null;
+  file_name?: string | null;
+  file_type?: string | null;
 };
 
 export type UploadResponse = {
@@ -63,4 +82,13 @@ export type ChatMessage = {
   role: "user" | "assistant";
   content: string;
   response?: ApiResponse;
+};
+
+export type DownloadReportRequest = {
+  file_name?: string;
+};
+
+export type DownloadReportResponse = {
+  blob: Blob;
+  fileName: string;
 };

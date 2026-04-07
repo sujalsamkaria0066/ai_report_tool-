@@ -28,18 +28,28 @@ export function ChatWindow() {
   const hasMessages = messages.length > 0;
 
   const headerSubtitle = useMemo(() => {
-    if (activeDocument) {
-      return `Active: ${activeDocument.filename}`;
-    }
+    if (activeDocument) return `Active: ${activeDocument.filename}`;
     return "Upload a document to start document-aware chat.";
   }, [activeDocument]);
 
+  const latestRenderableMessageId = useMemo(() => {
+    for (let index = messages.length - 1; index >= 0; index -= 1) {
+      const message = messages[index];
+      const response = message.response;
+      const hasReport = Boolean(response?.report);
+      const hasCharts = Array.isArray(response?.charts) && response.charts.length > 0;
+      const hasTables = Array.isArray(response?.tables) && response.tables.length > 0;
+      if (message.role === "assistant" && (hasReport || hasCharts || hasTables)) {
+        return message.id;
+      }
+    }
+    return null;
+  }, [messages]);
+
   const handleUpload = async () => {
     if (!pendingFile || isUploading) return;
-
     setIsUploading(true);
     setUploadError(null);
-
     try {
       const upload = await uploadDocument(pendingFile);
       setActiveDocument({
@@ -58,30 +68,26 @@ export function ChatWindow() {
 
   const handleSubmit = async () => {
     if (!input.trim() || isLoading) return;
-
+    const trimmedInput = input.trim();
     const userMessage: ChatMessage = {
       id: crypto.randomUUID(),
       role: "user",
-      content: input.trim(),
+      content: trimmedInput,
     };
-
     setMessages((prev) => [...prev, userMessage]);
     setQueryError(null);
     setIsLoading(true);
-
     try {
       const response = await queryApi({
-        query: userMessage.content,
+        query: trimmedInput,
         document_id: activeDocument?.documentId,
       });
-
       const assistantMessage: ChatMessage = {
         id: crypto.randomUUID(),
         role: "assistant",
-        content: response.content,
+        content: response.content || "",
         response,
       };
-
       setMessages((prev) => [...prev, assistantMessage]);
       setInput("");
     } catch (err) {
@@ -92,15 +98,7 @@ export function ChatWindow() {
   };
 
   return (
-    <section
-      style={{
-        maxWidth: 1280,
-        margin: "0 auto",
-        display: "grid",
-        gridTemplateColumns: "300px minmax(0, 1fr)",
-        gap: 16,
-      }}
-    >
+    <section className="cw-root">
       <UploadPanel
         pendingFile={pendingFile}
         activeDocument={activeDocument}
@@ -110,78 +108,48 @@ export function ChatWindow() {
         uploadError={uploadError}
       />
 
-      <div
-        style={{
-          display: "grid",
-          gridTemplateRows: "auto 1fr auto",
-          background: "#f8fafc",
-          border: "1px solid #e2e8f0",
-          borderRadius: 16,
-          minHeight: "calc(100vh - 48px)",
-          overflow: "hidden",
-        }}
-      >
-        <header
-          style={{
-            padding: "14px 16px",
-            borderBottom: "1px solid #e2e8f0",
-            background: "#ffffff",
-          }}
-        >
-          <h1 style={{ margin: 0, fontSize: 18 }}>AI Report Assistant</h1>
-          <p style={{ margin: "4px 0 0", color: "#64748b", fontSize: 13 }}>{headerSubtitle}</p>
+      <div className="cw-panel">
+        <header className="cw-header">
+          <div className="cw-header-icon">⚡</div>
+          <div>
+            <h1 className="cw-header-title">AI Report Assistant</h1>
+            <p className="cw-header-sub">{headerSubtitle}</p>
+          </div>
+          <div className="cw-status-dot" />
         </header>
 
-        <div style={{ overflowY: "auto", padding: 16, display: "grid", gap: 12, alignContent: "start" }}>
+        <div className="cw-messages">
           {!hasMessages ? (
-            <div
-              style={{
-                border: "1px dashed #cbd5e1",
-                borderRadius: 12,
-                padding: 18,
-                color: "#475569",
-                background: "#ffffff",
-              }}
-            >
-              <strong>Start a conversation</strong>
-              <p style={{ margin: "8px 0 0" }}>
-                Upload a document from the left panel, then ask questions to get report cards, charts, tables, and
-                sources in your chat.
+            <div className="cw-empty">
+              <div className="cw-empty-icon">📄</div>
+              <p className="cw-empty-title">Start a conversation</p>
+              <p className="cw-empty-body">
+                Upload a document from the left panel, then ask questions to get
+                report cards, charts, tables, and sources in your chat.
               </p>
             </div>
           ) : (
-            messages.map((message) => <MessageCard key={message.id} message={message} />)
+            messages.map((message) => (
+              <MessageCard
+                key={message.id}
+                message={message}
+                latestRenderableMessageId={latestRenderableMessageId}
+              />
+            ))
           )}
 
-          {isLoading ? (
-            <div
-              style={{
-                border: "1px solid #e2e8f0",
-                background: "#ffffff",
-                borderRadius: 12,
-                padding: 12,
-                color: "#64748b",
-                fontSize: 13,
-              }}
-            >
-              Assistant is analyzing your request...
+          {isLoading && (
+            <div className="cw-loading">
+              <div className="cw-loading-dots">
+                <span /><span /><span />
+              </div>
+              Analyzing your request...
             </div>
-          ) : null}
+          )}
 
-          {queryError ? (
-            <div
-              style={{
-                border: "1px solid #fecaca",
-                background: "#fef2f2",
-                color: "#991b1b",
-                borderRadius: 10,
-                padding: "10px 12px",
-                fontSize: 13,
-              }}
-            >
-              {queryError}
-            </div>
-          ) : null}
+          {queryError && (
+            <div className="cw-error">⚠ {queryError}</div>
+          )}
         </div>
 
         <ChatInput

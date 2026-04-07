@@ -22,7 +22,7 @@ class Settings(BaseSettings):
     port: int = Field(default=8000, alias='BACKEND_PORT')
     frontend_url: str = Field(default='http://localhost:3000', alias='FRONTEND_URL')
     cors_allow_origins: str = Field(
-        default='http://localhost:3000,http://127.0.0.1:3000,http://localhost:3001,http://127.0.0.1:3001',
+        default='http://localhost:3000,http://127.0.0.1:3000,http://localhost:3002,http://127.0.0.1:3002',
         alias='CORS_ALLOW_ORIGINS',
     )
 
@@ -49,7 +49,7 @@ class Settings(BaseSettings):
     supabase_documents_table: str = Field(default='documents', alias='SUPABASE_DOCUMENTS_TABLE')
     supabase_chunks_table: str = Field(default='document_chunks', alias='SUPABASE_CHUNKS_TABLE')
     supabase_match_function: str = Field(default='match_document_chunks', alias='SUPABASE_MATCH_FUNCTION')
-
+    supabase_tables_table: str = Field(default='document_tables', alias='SUPABASE_TABLES_TABLE')
     # Retrieval/chunking
     default_chunk_size: int = Field(default=1000, alias='DEFAULT_CHUNK_SIZE')
     default_chunk_overlap: int = Field(default=200, alias='DEFAULT_CHUNK_OVERLAP')

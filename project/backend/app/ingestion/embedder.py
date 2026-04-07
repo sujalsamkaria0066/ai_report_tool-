@@ -1,50 +1,52 @@
 from __future__ import annotations
 
-import hashlib
+from typing import List
+from sentence_transformers import SentenceTransformer
 
 from app.config import settings
 
-
-class EmbeddingConfigurationError(RuntimeError):
-    pass
+_model: SentenceTransformer | None = None
 
 
-class EmbeddingClient:
-    """Provider-ready embedding client scaffold."""
-
-    def __init__(self, provider: str, model: str, api_key: str | None = None) -> None:
-        self.provider = provider
-        self.model = model
-        self.api_key = api_key
+def _get_model() -> SentenceTransformer:
+    global _model
+    if _model is None:
+        _model = SentenceTransformer(settings.huggingface_embedding_model)
+    return _model
 
 
-class EmbeddingService:
-    def create_client(self) -> EmbeddingClient:
-        provider = settings.embedding_provider
-        if provider == 'huggingface':
-            return EmbeddingClient(
-                provider='huggingface',
-                model=settings.huggingface_embedding_model,
-                api_key=settings.huggingface_api_key,
-            )
-        raise EmbeddingConfigurationError(f'Unsupported embedding provider: {provider}')
+def embed_chunks(texts: list[str], vector_dim: int | None = None) -> list[list[float]]:
+    """Generate embeddings for multiple text chunks."""
+    if not texts:
+        return []
+
+    model = _get_model()
+
+    try:
+        vectors = model.encode(
+            texts,
+            normalize_embeddings=True,
+        ).tolist()
+
+        return vectors
+
+    except Exception:
+        dim = vector_dim or settings.embedding_dimension
+        return [[0.0] * dim for _ in texts]
 
 
-def embed_chunks(chunks: list[str], vector_dim: int | None = None) -> list[list[float]]:
-    """Deterministic placeholder embeddings for scaffolding.
+def embed_text(text: str, vector_dim: int | None = None) -> list[float]:
+    """Generate embedding for a single text input (query use)."""
+    normalized = (text or "").strip()
 
-    Keeps backend bootable without external provider calls.
-    """
-    dim = vector_dim or settings.embedding_dimension
-    if dim <= 0:
-        raise ValueError('embedding dimension must be > 0')
+    if not normalized:
+        dim = vector_dim or settings.embedding_dimension
+        return [0.0] * dim
 
-    vectors: list[list[float]] = []
-    for chunk in chunks:
-        digest = hashlib.sha256(chunk.encode('utf-8')).digest()
-        if dim > len(digest):
-            values = [(digest[i % len(digest)] / 255.0) for i in range(dim)]
-        else:
-            values = [digest[i] / 255.0 for i in range(dim)]
-        vectors.append(values)
-    return vectors
+    vectors = embed_chunks([normalized], vector_dim=vector_dim)
+
+    if not vectors:
+        dim = vector_dim or settings.embedding_dimension
+        return [0.0] * dim
+
+    return vectors[0]
